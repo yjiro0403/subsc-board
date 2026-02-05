@@ -1,65 +1,194 @@
-import Image from "next/image";
+import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Plus, CreditCard, Calendar as CalendarIcon, ArrowUpRight } from "lucide-react";
+import Link from 'next/link';
+import { redirect } from "next/navigation";
+import { SubscriptionActions } from "@/components/subscription-actions";
+import { SubscriptionCalendar } from "@/components/subscription-calendar";
 
-export default function Home() {
+export default async function Dashboard() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: subscriptions } = await supabase
+    .from("subscriptions")
+    .select("*")
+    .order("next_payment_date", { ascending: true });
+
+  const safeSubscriptions = subscriptions || [];
+
+  const activeSubscriptions = safeSubscriptions.filter(s => s.status !== 'Cancelled');
+
+  // Calculation
+  const monthlyTotal = activeSubscriptions
+    .filter((s) => s.cycle === "Monthly" && s.currency === "JPY")
+    .reduce((sum, s) => sum + Number(s.price), 0);
+
+  // USD to JPY (Approx 150) - In future this should be dynamic
+  const usdTotal = activeSubscriptions
+    .filter((s) => s.currency === "USD")
+    .reduce((sum, s) => sum + Number(s.price), 0) * 150;
+
+  const totalMonthly = monthlyTotal + usdTotal;
+
+  // Yearly Estimate: (Monthly * 12) + Yearly Subscriptions
+  const yearlyFixed = activeSubscriptions
+    .filter((s) => s.cycle === "Yearly" && s.currency === "JPY")
+    .reduce((sum, s) => sum + Number(s.price), 0);
+
+  const yearlyEstimate = (totalMonthly * 12) + yearlyFixed;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="flex min-h-screen w-full flex-col bg-muted/40">
+      <div className="flex flex-col sm:gap-4 sm:py-4 sm:pl-14">
+
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
+          <div className="flex items-center gap-2 font-bold text-xl text-primary">
+            <span className="p-1 bg-primary text-primary-foreground rounded-md">SB</span> SubscBoard
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/subscriptions/new">
+              <Button size="sm" className="h-8 gap-1">
+                <Plus className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Add Subscription</span>
+              </Button>
+            </Link>
+            <div className="text-sm text-muted-foreground mr-2">
+              {user.email}
+            </div>
+          </div>
+        </header>
+
+        <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+
+          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Monthly Cost</CardTitle>
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">¥{totalMonthly.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground">
+                  Approx. estimate (Active only)
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Active Subscriptions</CardTitle>
+                <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{activeSubscriptions.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Total active items
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Yearly Estimate</CardTitle>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">¥{yearlyEstimate.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground">
+                  Including yearly plans
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Tabs defaultValue="list" className="w-full">
+            <div className="flex items-center">
+              <TabsList>
+                <TabsTrigger value="list">List View</TabsTrigger>
+                <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="list">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Subscriptions</CardTitle>
+                  <CardDescription>
+                    Manage your monthly and yearly subscriptions.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead className="hidden md:table-cell">Cycle</TableHead>
+                        <TableHead className="hidden md:table-cell">Next Payment</TableHead>
+                        <TableHead>
+                          <span className="sr-only">Actions</span>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {safeSubscriptions.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-10 text-muted-foreground">
+                            No subscriptions found. Click "Add Subscription" to start.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        safeSubscriptions.map((sub) => (
+                          <TableRow key={sub.id}>
+                            <TableCell className="font-medium">
+                              {sub.name}
+                              <div className="hidden text-xs text-muted-foreground md:inline-flex ml-2">
+                                <Badge variant="secondary" className="text-[10px] px-1 py-0">{sub.category}</Badge>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={sub.status === 'Cancelled' ? 'secondary' : 'outline'} className={sub.status === 'Cancelled' ? 'text-muted-foreground' : 'border-green-500 text-green-500'}>
+                                {sub.status || 'Active'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {sub.currency === "JPY" ? "¥" : "$"}{Number(sub.price).toLocaleString()}
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                              {sub.cycle}
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                              {sub.next_payment_date}
+                            </TableCell>
+                            <TableCell>
+                              <SubscriptionActions id={sub.id} />
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="calendar">
+              <SubscriptionCalendar subscriptions={activeSubscriptions} />
+            </TabsContent>
+          </Tabs>
+        </main>
+      </div>
     </div>
   );
 }
