@@ -19,11 +19,14 @@ export async function createSubscription(formData: FormData) {
     const price = formData.get("price") as string;
     const currency = formData.get("currency") as string;
     const cycle = formData.get("cycle") as string;
+    const frequency = formData.get("frequency") as string;
     const nextPaymentDate = formData.get("next_payment_date") as string;
     const category = formData.get("category") as string;
     const status = formData.get("status") as string;
     const startDate = formData.get("start_date") as string;
     const cancellationDate = formData.get("cancellation_date") as string;
+    const notes = formData.get("notes") as string;
+    const url = formData.get("url") as string;
 
     const { error } = await supabase.from("subscriptions").insert({
         user_id: user.id,
@@ -31,11 +34,14 @@ export async function createSubscription(formData: FormData) {
         price: Number(price),
         currency,
         cycle,
+        frequency: Number(frequency) || 1,
         next_payment_date: nextPaymentDate || null,
         category: category || "Other",
         status: status || "Active",
         start_date: startDate || null,
         cancellation_date: cancellationDate || null,
+        notes: notes || null,
+        url: url || null,
     });
 
     if (error) {
@@ -62,11 +68,14 @@ export async function updateSubscription(formData: FormData) {
     const price = formData.get("price") as string;
     const currency = formData.get("currency") as string;
     const cycle = formData.get("cycle") as string;
+    const frequency = formData.get("frequency") as string;
     const nextPaymentDate = formData.get("next_payment_date") as string;
     const category = formData.get("category") as string;
     const status = formData.get("status") as string;
     const startDate = formData.get("start_date") as string;
     const cancellationDate = formData.get("cancellation_date") as string;
+    const notes = formData.get("notes") as string;
+    const url = formData.get("url") as string;
 
     const { error } = await supabase
         .from("subscriptions")
@@ -75,11 +84,14 @@ export async function updateSubscription(formData: FormData) {
             price: Number(price),
             currency,
             cycle,
+            frequency: Number(frequency) || 1,
             next_payment_date: nextPaymentDate || null,
             category: category || "Other",
             status: status || "Active",
             start_date: startDate || null,
             cancellation_date: cancellationDate || null,
+            notes: notes || null,
+            url: url || null,
         })
         .eq("id", id)
         .eq("user_id", user.id);

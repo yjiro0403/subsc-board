@@ -11,6 +11,7 @@ import {
     CardDescription,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
     Select,
@@ -38,11 +39,14 @@ type Subscription = {
     price: number;
     currency: string;
     cycle: string;
+    frequency?: number;
     next_payment_date: string | null;
     category: string;
     status?: string;
     start_date?: string | null;
     cancellation_date?: string | null;
+    notes?: string | null;
+    url?: string | null;
 };
 
 export function SubscriptionForm({
@@ -150,34 +154,46 @@ export function SubscriptionForm({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="cycle">Billing Cycle</Label>
+                    <div className="grid gap-2">
+                        <Label>Billing Cycle</Label>
+                        <div className="flex gap-2 items-center">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm">Every</span>
+                                <Input
+                                    id="frequency"
+                                    name="frequency"
+                                    type="number"
+                                    min="1"
+                                    className="w-20"
+                                    defaultValue={subscription?.frequency || 1}
+                                />
+                            </div>
                             <Select name="cycle" defaultValue={subscription?.cycle || "Monthly"}>
-                                <SelectTrigger>
+                                <SelectTrigger className="w-[180px]">
                                     <SelectValue placeholder="Select" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Monthly">Monthly</SelectItem>
-                                    <SelectItem value="Yearly">Yearly</SelectItem>
+                                    <SelectItem value="Monthly">Month(s)</SelectItem>
+                                    <SelectItem value="Yearly">Year(s)</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="category">Category</Label>
-                            <Select name="category" defaultValue={subscription?.category || "Entertainment"}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Entertainment">Entertainment</SelectItem>
-                                    <SelectItem value="Work">Work</SelectItem>
-                                    <SelectItem value="Life">Life</SelectItem>
-                                    <SelectItem value="Study">Study</SelectItem>
-                                    <SelectItem value="Other">Other</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="category">Category</Label>
+                        <Select name="category" defaultValue={subscription?.category || "Entertainment"}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Entertainment">Entertainment</SelectItem>
+                                <SelectItem value="Work">Work</SelectItem>
+                                <SelectItem value="Life">Life</SelectItem>
+                                <SelectItem value="Study">Study</SelectItem>
+                                <SelectItem value="Other">Other</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     <div className="grid gap-2">
@@ -211,6 +227,28 @@ export function SubscriptionForm({
                                 </PopoverContent>
                             </Popover>
                         </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="url">URL (Optional)</Label>
+                        <Input
+                            id="url"
+                            name="url"
+                            type="url"
+                            placeholder="https://..."
+                            defaultValue={subscription?.url || ""}
+                        />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label htmlFor="notes">Notes (Optional)</Label>
+                        <Textarea
+                            id="notes"
+                            name="notes"
+                            placeholder="Add some notes..."
+                            className="min-h-[100px]"
+                            defaultValue={subscription?.notes || ""}
+                        />
                     </div>
 
                     <div className="grid gap-2">

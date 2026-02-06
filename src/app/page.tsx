@@ -32,22 +32,44 @@ export default async function Dashboard() {
 
   // Calculation
   const monthlyTotal = activeSubscriptions
-    .filter((s) => s.cycle === "Monthly" && s.currency === "JPY")
-    .reduce((sum, s) => sum + Number(s.price), 0);
+    .filter((s) => s.currency === "JPY")
+    .reduce((sum, s) => {
+      const frequency = s.frequency || 1;
+      if (s.cycle === "Monthly") {
+        return sum + (Number(s.price) / frequency);
+      } else if (s.cycle === "Yearly") {
+        return sum + (Number(s.price) / frequency / 12);
+      }
+      return sum;
+    }, 0);
 
   // USD to JPY (Approx 150) - In future this should be dynamic
   const usdTotal = activeSubscriptions
     .filter((s) => s.currency === "USD")
-    .reduce((sum, s) => sum + Number(s.price), 0) * 150;
+    .reduce((sum, s) => {
+      const frequency = s.frequency || 1;
+      if (s.cycle === "Monthly") {
+        return sum + (Number(s.price) / frequency);
+      } else if (s.cycle === "Yearly") {
+        return sum + (Number(s.price) / frequency / 12);
+      }
+      return sum;
+    }, 0) * 150;
 
   const totalMonthly = monthlyTotal + usdTotal;
 
-  // Yearly Estimate: (Monthly * 12) + Yearly Subscriptions
-  const yearlyFixed = activeSubscriptions
-    .filter((s) => s.cycle === "Yearly" && s.currency === "JPY")
-    .reduce((sum, s) => sum + Number(s.price), 0);
+  // Yearly Estimate: (Monthly * 12) 
+  // Simplified: Just project the monthly total to yearly
+  const yearlyEstimate = totalMonthly * 12;
 
-  const yearlyEstimate = (totalMonthly * 12) + yearlyFixed;
+  const formatCycle = (sub: any) => {
+    const frequency = sub.frequency || 1;
+    const cycle = sub.cycle;
+    if (frequency === 1) {
+      return cycle;
+    }
+    return `Every ${frequency} ${cycle === 'Monthly' ? 'Months' : 'Years'}`;
+  };
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
@@ -79,7 +101,7 @@ export default async function Dashboard() {
                 <CreditCard className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">¥{totalMonthly.toLocaleString()}</div>
+                <div className="text-2xl font-bold">¥{Math.round(totalMonthly).toLocaleString()}</div>
                 <p className="text-xs text-muted-foreground">
                   Approx. estimate (Active only)
                 </p>
@@ -103,9 +125,9 @@ export default async function Dashboard() {
                 <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">¥{yearlyEstimate.toLocaleString()}</div>
+                <div className="text-2xl font-bold">¥{Math.round(yearlyEstimate).toLocaleString()}</div>
                 <p className="text-xs text-muted-foreground">
-                  Including yearly plans
+                  Projected from monthly
                 </p>
               </CardContent>
             </Card>
@@ -152,10 +174,24 @@ export default async function Dashboard() {
                         safeSubscriptions.map((sub) => (
                           <TableRow key={sub.id}>
                             <TableCell className="font-medium">
-                              {sub.name}
+                              <div>
+                                {sub.url ? (
+                                  <a href={sub.url} target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
+                                    {sub.name}
+                                    <ArrowUpRight className="h-3 w-3 opacity-50" />
+                                  </a>
+                                ) : (
+                                  sub.name
+                                )}
+                              </div>
                               <div className="hidden text-xs text-muted-foreground md:inline-flex ml-2">
                                 <Badge variant="secondary" className="text-[10px] px-1 py-0">{sub.category}</Badge>
                               </div>
+                              {sub.notes && (
+                                <div className="text-xs text-muted-foreground mt-1 line-clamp-1 max-w-[200px]">
+                                  {sub.notes}
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell>
                               <Badge variant={sub.status === 'Cancelled' ? 'secondary' : 'outline'} className={sub.status === 'Cancelled' ? 'text-muted-foreground' : 'border-green-500 text-green-500'}>
@@ -166,7 +202,7 @@ export default async function Dashboard() {
                               {sub.currency === "JPY" ? "¥" : "$"}{Number(sub.price).toLocaleString()}
                             </TableCell>
                             <TableCell className="hidden md:table-cell">
-                              {sub.cycle}
+                              {formatCycle(sub)}
                             </TableCell>
                             <TableCell className="hidden md:table-cell">
                               {sub.next_payment_date}

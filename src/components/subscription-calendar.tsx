@@ -4,7 +4,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
-import { format, getDate, getMonth, isSameDay, setDate, setMonth, setYear } from "date-fns";
+import { format, getDate, getMonth, isSameDay, differenceInMonths, differenceInYears } from "date-fns";
 
 type Subscription = {
     id: string;
@@ -12,6 +12,7 @@ type Subscription = {
     price: number;
     currency: string;
     cycle: string;
+    frequency?: number;
     next_payment_date: string | null;
     category: string;
     status?: string;
@@ -26,18 +27,45 @@ export function SubscriptionCalendar({ subscriptions }: { subscriptions: Subscri
     const getPaymentsForDate = (targetDate: Date) => {
         return subscriptions.filter((sub) => {
             if (!sub.next_payment_date) return false;
-            const subDate = new Date(sub.next_payment_date);
+            const nextDate = new Date(sub.next_payment_date);
+
+            // If the target date is before the next payment date, generally we might not show it 
+            // unless we calculate backwards. For simplicity, let's assume we project forward 
+            // or if it's strictly the next payment date.
+            // Actually, usually we want to see past recurrence too if it's active.
+            // But let's stick to: matches if (target - next) % frequency == 0
+
+            // Simplified check:
+            // 1. Must be >= start_date (if exists) -> simplified ignore for now
+            // 2. Must be < cancellation_date (if exists) -> simplified ignore for now
+
+            // Allow matching past dates based on recurrence from next_payment_date? 
+            // Or just project from next_payment_date?
+            // If next_payment_date is in the future, how do we show today's payment?
+            // Usually next_payment_date is updated *after* payment. 
+            // So if today is payment day, next_payment_date should be today (until processed).
+
+            // Logic:
+            // We align everything to next_payment_date.
+            // If targetDate == nextDate -> Match.
+            // If targetDate > nextDate -> Check recurrence.
+            // If targetDate < nextDate -> Check recurrence backwards?
+
+            const frequency = sub.frequency || 1;
 
             if (sub.cycle === "Monthly") {
-                // Match day of month
-                // Handle edge cases like 31st in Feb? For now simple matching.
-                return getDate(targetDate) === getDate(subDate);
+                const diff = differenceInMonths(targetDate, nextDate);
+                // We also need to check if the day matches.
+                // Note: This is a simple check, doesn't handle month end shifts perfectly yet.
+                const isSameDayOfMonth = getDate(targetDate) === getDate(nextDate);
+
+                return isSameDayOfMonth && (diff % frequency === 0);
             } else if (sub.cycle === "Yearly") {
-                // Match day and month
-                return (
-                    getDate(targetDate) === getDate(subDate) &&
-                    getMonth(targetDate) === getMonth(subDate)
-                );
+                const diff = differenceInYears(targetDate, nextDate);
+                const isSameMonthAndDay = getDate(targetDate) === getDate(nextDate) &&
+                    getMonth(targetDate) === getMonth(nextDate);
+
+                return isSameMonthAndDay && (diff % frequency === 0);
             }
             return false;
         });
@@ -48,6 +76,12 @@ export function SubscriptionCalendar({ subscriptions }: { subscriptions: Subscri
     // Create a modifier for days with payments
     const hasPayment = (day: Date) => {
         return getPaymentsForDate(day).length > 0;
+    };
+
+    const formatCycle = (sub: Subscription) => {
+        const frequency = sub.frequency || 1;
+        if (frequency === 1) return sub.cycle;
+        return `Every ${frequency} ${sub.cycle === 'Monthly' ? 'Months' : 'Years'}`;
     };
 
     return (
@@ -89,13 +123,15 @@ export function SubscriptionCalendar({ subscriptions }: { subscriptions: Subscri
                                 <div key={sub.id} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
                                     <div>
                                         <p className="font-medium">{sub.name}</p>
-                                        <Badge variant="secondary" className="text-[10px] px-1 py-0">{sub.category}</Badge>
+                                        <div className="flex gap-2">
+                                            <Badge variant="secondary" className="text-[10px] px-1 py-0">{sub.category}</Badge>
+                                        </div>
                                     </div>
                                     <div className="text-right">
                                         <p className="font-bold">
                                             {sub.currency === "JPY" ? "¥" : "$"}{sub.price.toLocaleString()}
                                         </p>
-                                        <p className="text-xs text-muted-foreground">{sub.cycle}</p>
+                                        <p className="text-xs text-muted-foreground">{formatCycle(sub)}</p>
                                     </div>
                                 </div>
                             ))}
